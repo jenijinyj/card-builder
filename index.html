@@ -255,6 +255,16 @@ body{background:#f2f5f9}
 
 /* 表单 */
 .sbg-field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+/* 清空后留下的提示文字用很浅的灰 */
+.sbg-field input::placeholder,.sbg-field textarea::placeholder{color:#c6d0de;opacity:1}
+
+.sbg-field__head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sbg-clear{
+  border:1px solid #e0e8f2;border-radius:7px;background:#fff;color:#7c8ea8;
+  font-size:11px;font-weight:600;font-family:inherit;line-height:1;
+  padding:4px 8px;cursor:pointer;
+}
+.sbg-clear:hover{background:#fff1f1;border-color:#f3c2c2;color:#c62828}
 .sbg-field > span{
   font-size:11px;font-weight:700;letter-spacing:.4px;
   text-transform:uppercase;color:#7c8ea8;
@@ -286,9 +296,11 @@ body{background:#f2f5f9}
 .sbg-field input:focus,.sbg-field textarea:focus{
   border-color:#8ab4f8;box-shadow:0 0 0 3px rgba(40,125,250,.12);
 }
-.sbg-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
-.sbg-row--4{grid-template-columns:repeat(4,1fr)}
-@media (max-width:620px){.sbg-row--4{grid-template-columns:repeat(2,1fr)}}
+.sbg-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.sbg-row--4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.sbg-row > *{min-width:0}
+.sbg-color{min-width:0}
+@media (max-width:900px){.sbg-row--4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .sbg-row .sbg-field{margin-bottom:0}
 .sbg-field select{
   width:100%;border:1px solid #dde6f2;border-radius:9px;
@@ -613,9 +625,10 @@ function cardHTML(c){
       `border:2px solid ${esc(bg)} !important;` +
       `--sbg-cardline:${esc(bg)};` +
       `--sbg-cardline-hover:${esc(bg)};` +
-      `--sbg-cardtitle:${onDark ? "#ffffff" : "#0f294d"};` +
-      `--sbg-text:${onDark ? "rgba(255,255,255,.92)" : "#4a5f7d"};` +
-      `--sbg-brand:${onDark ? "#ffffff" : "#287dfa"}"`
+      /* 只有底色很深时才自动翻成白字；浅色底（比如黄色）不覆盖，
+         让「卡片标题色 / 描述文字色」这些全局设置说了算 */
+      (onDark ? `--sbg-cardtitle:#ffffff;--sbg-text:rgba(255,255,255,.92);--sbg-brand:#ffffff;` : "") +
+      `"`
     : "";
 
   /* 没填链接（或只填了 #）时，卡片不做成 <a>，也不显示悬停/箭头 */
@@ -753,9 +766,12 @@ function toast(msg){
 }
 
 function field(label, key, value, placeholder){
-  return `<label class="sbg-field"><span>${label}</span>
+  return `<div class="sbg-field">
+    <span class="sbg-field__head">${label}
+      <button type="button" class="sbg-clear" data-clear="${key}" title="清空这一项">✕ 清空</button>
+    </span>
     <input data-f="${key}" value="${esc(value)}" placeholder="${esc(placeholder || "")}">
-  </label>`;
+  </div>`;
 }
 
 /* 色号处理：A12132 / #A12132 / #a12 都认，统一存成 #A12132 */
@@ -806,9 +822,12 @@ function cardItemHTML(c, i, n){
 
     ${field("标题 title", "title", c.title, "卡片标题")}
 
-    <label class="sbg-field"><span>描述 text</span>
+    <div class="sbg-field">
+      <span class="sbg-field__head">描述 text
+        <button type="button" class="sbg-clear" data-clear="text" title="清空这段内容">✕ 清空</button>
+      </span>
       <textarea data-f="text" rows="4" placeholder="卡片描述">${esc(c.text)}</textarea>
-    </label>
+    </div>
 
     <div class="sbg-field">
       <span>图片 images（多张自动轮播）</span>
@@ -852,13 +871,13 @@ function buildForm(){
       <input data-k="subtitle" value="${esc(DRAFT.subtitle)}">
     </label>
     <div class="sbg-row sbg-row--4">
-      ${colorField("页面标题色", 'data-k="headingColor"', DRAFT.headingColor || "#0f294d")}
-      ${colorField("副标题色", 'data-k="subColor"', DRAFT.subColor || "#4a5f7d")}
-      ${colorField("卡片标题色", 'data-k="cardTitleColor"', DRAFT.cardTitleColor || "#0f294d")}
-      ${colorField("描述文字色", 'data-k="textColor"', DRAFT.textColor || "#4a5f7d")}
+      ${colorField("页面标题色", 'data-k="headingColor"', DRAFT.headingColor || "#0f294d", false, "作用：区块大标题")}
+      ${colorField("副标题色", 'data-k="subColor"', DRAFT.subColor || "#4a5f7d", false, "作用：标题下一行说明")}
+      ${colorField("卡片标题色", 'data-k="cardTitleColor"', DRAFT.cardTitleColor || "#0f294d", false, "作用：卡片里的标题")}
+      ${colorField("描述文字色", 'data-k="textColor"', DRAFT.textColor || "#4a5f7d", false, "作用：卡片里的描述段落")}
     </div>
     <div class="sbg-row">
-      ${colorField("标签文字色", 'data-k="tagColor"', DRAFT.tagColor || "#1a6fe0")}
+      ${colorField("标签文字色", 'data-k="tagColor"', DRAFT.tagColor || "#1a6fe0", false, "作用：卡片左上角小标签")}
       ${colorField("标签底色", 'data-k="tagBgColor"', DRAFT.tagBgColor || "#eaf2ff")}
     </div>
     <label class="sbg-field"><span>卡片文字对齐</span>
@@ -991,6 +1010,19 @@ $("sbgForm").addEventListener("click", (e) => {
     buildCards();
     queueSave();
     $("sbgForm").scrollTop = $("sbgForm").scrollHeight;
+    return;
+  }
+
+  /* 清空某个文本框 */
+  const clearBtn = e.target.closest("button[data-clear]");
+  if (clearBtn) {
+    const item = clearBtn.closest(".sbg-carditem");
+    const ci = Number(item.dataset.i);
+    const key = clearBtn.dataset.clear;
+    DRAFT.cards[ci][key] = "";
+    const box = item.querySelector('[data-f="' + key + '"]');
+    if (box) box.value = "";
+    queueSave();
     return;
   }
 
