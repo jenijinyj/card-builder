@@ -244,6 +244,12 @@ body{background:#f2f5f9}
 }
 .sbg-editor__saved.on{opacity:1}
 .sbg-editor__saved.bad{color:#c62828}
+.sbg-clearall{
+  border:1px solid #e8d5d5;border-radius:8px;background:#fff;color:#b23b3b;
+  font-size:12px;font-weight:600;font-family:inherit;line-height:1;
+  padding:7px 11px;cursor:pointer;white-space:nowrap;
+}
+.sbg-clearall:hover{background:#fff1f1;border-color:#f3c2c2;color:#c62828}
 .sbg-editor__close{
   border:0;background:#f1f5fa;color:#5b7291;
   width:30px;height:30px;border-radius:8px;cursor:pointer;
@@ -258,13 +264,6 @@ body{background:#f2f5f9}
 /* 清空后留下的提示文字用很浅的灰 */
 .sbg-field input::placeholder,.sbg-field textarea::placeholder{color:#c6d0de;opacity:1}
 
-.sbg-field__head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.sbg-clear{
-  border:1px solid #e0e8f2;border-radius:7px;background:#fff;color:#7c8ea8;
-  font-size:11px;font-weight:600;font-family:inherit;line-height:1;
-  padding:4px 8px;cursor:pointer;
-}
-.sbg-clear:hover{background:#fff1f1;border-color:#f3c2c2;color:#c62828}
 .sbg-field > span{
   font-size:11px;font-weight:700;letter-spacing:.4px;
   text-transform:uppercase;color:#7c8ea8;
@@ -426,6 +425,7 @@ body{background:#f2f5f9}
       <strong>内容编辑</strong>
       <span class="sbg-editor__hint">改动会自动保存，刷新、关掉都不会丢</span>
       <span class="sbg-editor__saved" id="sbgSaved"></span>
+      <button class="sbg-clearall" id="sbgClearAll" type="button">✕ 清空全部内容</button>
       <button class="sbg-editor__close" id="sbgClose" type="button">✕</button>
     </div>
     <div class="sbg-editor__scroll" id="sbgForm"></div>
@@ -766,12 +766,9 @@ function toast(msg){
 }
 
 function field(label, key, value, placeholder){
-  return `<div class="sbg-field">
-    <span class="sbg-field__head">${label}
-      <button type="button" class="sbg-clear" data-clear="${key}" title="清空这一项">✕ 清空</button>
-    </span>
+  return `<label class="sbg-field"><span>${label}</span>
     <input data-f="${key}" value="${esc(value)}" placeholder="${esc(placeholder || "")}">
-  </div>`;
+  </label>`;
 }
 
 /* 色号处理：A12132 / #A12132 / #a12 都认，统一存成 #A12132 */
@@ -822,12 +819,9 @@ function cardItemHTML(c, i, n){
 
     ${field("标题 title", "title", c.title, "卡片标题")}
 
-    <div class="sbg-field">
-      <span class="sbg-field__head">描述 text
-        <button type="button" class="sbg-clear" data-clear="text" title="清空这段内容">✕ 清空</button>
-      </span>
+    <label class="sbg-field"><span>描述 text</span>
       <textarea data-f="text" rows="4" placeholder="卡片描述">${esc(c.text)}</textarea>
-    </div>
+    </label>
 
     <div class="sbg-field">
       <span>图片 images（多张自动轮播）</span>
@@ -1013,19 +1007,6 @@ $("sbgForm").addEventListener("click", (e) => {
     return;
   }
 
-  /* 清空某个文本框 */
-  const clearBtn = e.target.closest("button[data-clear]");
-  if (clearBtn) {
-    const item = clearBtn.closest(".sbg-carditem");
-    const ci = Number(item.dataset.i);
-    const key = clearBtn.dataset.clear;
-    DRAFT.cards[ci][key] = "";
-    const box = item.querySelector('[data-f="' + key + '"]');
-    if (box) box.value = "";
-    queueSave();
-    return;
-  }
-
   /* 加一张图片 */
   const addImg = e.target.closest("button[data-addimg]");
   if (addImg) {
@@ -1087,6 +1068,19 @@ $("sbgForm").addEventListener("click", (e) => {
 });
 
 /* —— 应用 —— */
+$("sbgClearAll").addEventListener("click", () => {
+  const n = DRAFT.cards.length;
+  if (!confirm("清空所有卡片的内容（文字、图片、链接）？颜色设置会保留。")) return;
+  DRAFT.title = "";
+  DRAFT.subtitle = "";
+  DRAFT.cards = Array.from({ length: n }, () => ({
+    tag: "", title: "", text: "", images: [], bg: "", link: "", linkText: ""
+  }));
+  buildForm();
+  queueSave();
+  toast("内容已清空");
+});
+
 $("sbgApply").addEventListener("click", () => {
   SECTION = clone(DRAFT);
   saveData(SECTION);
