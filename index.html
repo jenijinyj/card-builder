@@ -29,6 +29,9 @@
 .sbg *,.sbg *::before,.sbg *::after{box-sizing:border-box}
 
 .sbg__head{display:flex;flex-direction:column;gap:8px;margin:0 0 26px;text-align:center}
+.sbg__head[hidden]{display:none}
+/* 没标题也没副标题时，上下都只留 40px（手机 20px） */
+.sbg[data-head="0"]{padding-top:40px;padding-bottom:40px}
 .sbg__title{margin:0;font-size:30px;line-height:1.2;font-weight:800;letter-spacing:-.3px;color:var(--sbg-heading,#0f294d)}
 .sbg__sub{margin:0 auto;font-size:15px;line-height:1.6;color:var(--sbg-sub,#4a5f7d);max-width:680px}
 
@@ -190,6 +193,7 @@
 }
 @media (max-width:640px){
   .sbg{padding:32px 16px 40px}
+  .sbg[data-head="0"]{padding-top:20px;padding-bottom:20px}
   .sbg__title{font-size:23px}
   .sbg__sub{font-size:14px}
   .sbg__grid[data-cols]{grid-template-columns:1fr;gap:16px}
@@ -409,7 +413,7 @@ body{background:#f2f5f9}
 
 <!-- 组件本体 -->
 <section class="sbg" id="sbgSection">
-  <div class="sbg__head">
+  <div class="sbg__head" id="sbgHead">
     <h2 class="sbg__title" id="sbgTitle">Plan Your Sabah Getaway</h2>
     <p class="sbg__sub" id="sbgSub"></p>
   </div>
@@ -448,7 +452,7 @@ body{background:#f2f5f9}
    title    : 卡片标题
    text     : 卡片描述
    images   : 图片地址数组，多于一张自动轮播（圆点/滑动）
-   bg       : 文字区背景色（留空 = 透明；填了以后卡片边框自动同色）
+   bg       : 单卡文字区背景色（一般不用，全局 bodyBg 会覆盖它）
    link     : 点卡片跳转的链接（留空则整张卡片不可点击）
    linkText : 底部链接文案（留空则不显示）
    align    : 卡片文字对齐 left / center
@@ -462,6 +466,7 @@ const DEFAULT_SECTION = {
   textColor: "#4a5f7d",
   tagColor: "#1a6fe0",
   tagBgColor: "#eaf2ff",
+  bodyBg: "",
   align: "left",
   cards: [
     {
@@ -513,6 +518,7 @@ const LEGACY_KEY = "sbg_section_v1";
 /* 兼容旧数据：原来的单图 img 自动转成 images 数组 */
 function normalize(data){
   const out = clone(data);
+  if (typeof out.bodyBg !== "string") out.bodyBg = "";
   out.cards = (out.cards || []).map((c) => {
     const card = Object.assign(
       { tag: "", title: "", text: "", images: [], bg: "", link: "", linkText: "" },
@@ -600,7 +606,7 @@ function isDarkColor(color){
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.55;
 }
 
-function cardHTML(c){
+function cardHTML(c, bodyBg){
   const imgs = (c.images || []).map((u) => String(u || "").trim()).filter(Boolean);
 
   const media = imgs.length
@@ -615,8 +621,9 @@ function cardHTML(c){
       ).join("") + `</div>`
     : "";
 
-  /* 文字区底色：填了就上色，并按深浅自动切换文字颜色 */
-  const bg = String(c.bg || "").trim();
+  /* 文字区底色：全局设置优先（全部卡片统一），单卡值仅作兼容；
+     填了就上色，并按深浅自动切换文字颜色 */
+  const bg = String(bodyBg || c.bg || "").trim();
   const onDark = bg ? isDarkColor(bg) : false;
   const styleAttr = bg
     ? ` style="--sbg-body:${esc(bg)};` +
@@ -741,14 +748,25 @@ function applyTheme(src){
   sec.style.setProperty("--sbg-tagbg", src.tagBgColor || "#eaf2ff");
 }
 
+/* 编辑时即时刷新卡片（主要给全局背景色用） */
+function refreshCards(){
+  if (!DRAFT) return;
+  $("sbgGrid").innerHTML = (DRAFT.cards || []).map((c) => cardHTML(c, DRAFT.bodyBg)).join("");
+  $("sbgGrid").querySelectorAll(".sbg-card__media").forEach(sbgCarouselInit);
+}
+
 function render(){
   const cards = SECTION.cards || [];
   applyTheme(SECTION);
   $("sbgSection").dataset.align = SECTION.align === "center" ? "center" : "left";
   $("sbgTitle").textContent = SECTION.title || "";
   $("sbgSub").textContent = SECTION.subtitle || "";
+  /* 标题和副标题都为空时收起头部，顶部只留 40 / 手机 20 */
+  var hasHead = !!(SECTION.title || "").trim() || !!(SECTION.subtitle || "").trim();
+  $("sbgHead").hidden = !hasHead;
+  $("sbgSection").dataset.head = hasHead ? "1" : "0";
   $("sbgGrid").dataset.cols = String(colsFor(cards.length));
-  $("sbgGrid").innerHTML = cards.map(cardHTML).join("");
+  $("sbgGrid").innerHTML = cards.map((c) => cardHTML(c, SECTION.bodyBg)).join("");
   $("sbgGrid").querySelectorAll(".sbg-card__media").forEach(sbgCarouselInit);
 }
 
@@ -831,11 +849,6 @@ function cardItemHTML(c, i, n){
       <button type="button" class="sbg-addimg" data-addimg="${i}">＋ 添加图片</button>
     </div>
 
-    <div class="sbg-bgrow">
-      ${colorField("文字区背景色", 'data-f="bg"', c.bg || "", true, "填色号如 A12132，留空则透明")}
-      <button type="button" class="sbg-clearbg" data-clearbg>清除（透明）</button>
-    </div>
-
     ${field("链接文案 linkText", "linkText", c.linkText, "如 Explore hotels")}
 
     ${field("跳转链接 link", "link", c.link, "填 URL；留空则整张卡片不可点击")}
@@ -864,6 +877,7 @@ function buildForm(){
     <label class="sbg-field"><span>副标题 subtitle</span>
       <input data-k="subtitle" value="${esc(DRAFT.subtitle)}">
     </label>
+    ${colorField("文字区背景色（全部卡片）", 'data-k="bodyBg"', DRAFT.bodyBg || "", true, "留空 = 透明；设置后所有卡片统一使用，边框自动同色")}
     <div class="sbg-row sbg-row--4">
       ${colorField("页面标题色", 'data-k="headingColor"', DRAFT.headingColor || "#0f294d", false, "作用：区块大标题")}
       ${colorField("副标题色", 'data-k="subColor"', DRAFT.subColor || "#4a5f7d", false, "作用：标题下一行说明")}
@@ -919,6 +933,7 @@ function writeColor(el, hex){
   if (el.dataset.k) {
     DRAFT[el.dataset.k] = hex ? "#" + hex : "";
     applyTheme(DRAFT);
+    if (el.dataset.k === "bodyBg") refreshCards();
   } else if (el.dataset.f) {
     const item = el.closest(".sbg-carditem");
     if (item) DRAFT.cards[Number(item.dataset.i)][el.dataset.f] = hex ? "#" + hex : "";
@@ -954,6 +969,7 @@ $("sbgForm").addEventListener("input", (e) => {
   if (t.dataset.k) {
     DRAFT[t.dataset.k] = t.value;
     applyTheme(DRAFT);
+    if (t.dataset.k === "bodyBg") refreshCards();
     queueSave();
     return;
   }
